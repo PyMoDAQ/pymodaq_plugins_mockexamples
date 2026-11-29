@@ -60,32 +60,28 @@ TERMS_FILE = Path(__file__).parent.parent.joinpath('resources', 'ontology', 'spe
 
 class SpectroConcepts(CustomExt):
 
-    params = [
-        {'title': 'Status:', 'name': 'status', 'type': 'str', 'value': 'Idle', 'readonly': True},
-    ]
+    params = []  # nothing to set: the toolbar acts, the log tells
 
     def __init__(self, parent: gutils.DockArea, dashboard):
         super().__init__(parent, dashboard)
         self.ontology_manager = getattr(dashboard, 'extra_managers', {}).get('ontology')
         self._busy = False
+        self.status = 'Idle'
         self._queue, self._results, self._problems, self._step, self._axis = [], {}, [], None, None
         self.derivations: Optional[Derivations] = None
         self.setup_ui()
         if self.ontology_manager is None:
-            self.set_status('pymodaq_ontology is not installed: nothing to compute')
+            self.log('Start', 'pymodaq_ontology is not installed: nothing to compute')
         elif self.ontology_manager.source is None:
             self._load_spectro_ontology()
 
     def setup_docks_and_widgets(self):
-        self.docks['settings'] = gutils.Dock('Settings')
-        self.dockarea.addDock(self.docks['settings'])
-        self.docks['settings'].addWidget(self.settings_tree)
-        self.viewer = ViewerDispatcher(self.dockarea, title='Data')
         self.docks['log'] = gutils.Dock('Log')
-        self.dockarea.addDock(self.docks['log'], 'bottom')  # under everything: wide, one line per fact
+        self.dockarea.addDock(self.docks['log'])  # the left column, the viewers come on its right
         self.log_widget = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.log_widget.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.NoWrap)
         self.docks['log'].addWidget(self.log_widget)
+        self.log_widget.setMinimumWidth(420)  # a line of the log fits without wrapping
+        self.viewer = ViewerDispatcher(self.dockarea, title='Data')
 
     def setup_menus_and_toolbars(self, menubar: QtWidgets.QMenuBar = None):
         self.create_dashboard_toolbar(add_break=False)
@@ -279,7 +275,6 @@ class SpectroConcepts(CustomExt):
         computed = [DataCalculated(self._label(iri), data=[array], axes=[self._axis] if self._axis is not None else [],
                                    labels=[self._label(iri)]) for iri, array in results.items()]
         self.viewer.show_data(DataToExport('spectro', data=[*measured, *computed]))
-        self.dockarea.moveDock(self.docks['log'], 'bottom', None)  # wide, under the viewers that just appeared
         lines = ['Measured: ' + ', '.join(self._label(i) for i in self._results),
                  'Computed: ' + (', '.join(self._label(i) for i in results) or 'nothing')]
         lines.extend(f'Unit: {p}' for p in self._problems)
@@ -293,15 +288,17 @@ class SpectroConcepts(CustomExt):
             self.modules_manager.forget_callback(callback, ModuleType.Control)
         self._busy = False
         self.set_action_enabled('run', True)
+        self.log('Timeout', ', '.join(missing_modules))
         self.set_status(f'Timeout: {", ".join(missing_modules)}')
 
     def log(self, action: str, text: str = '') -> None:
-        """Add to the log what an action did: a titled block with the time, one fact by line"""
-        lines = [f'[{datetime.now():%H:%M:%S}] {action}', *(f'    {line}' for line in text.splitlines()), '']
+        """Add to the log what an action did: the action then one fact by line, each with its time, and a separator"""
+        now = f'{datetime.now():%H:%M:%S}'
+        lines = [f'[{now}] {action}', *(f'[{now}]     {line}' for line in text.splitlines()), '-' * 44]
         self.log_widget.appendPlainText('\n'.join(lines))
 
     def set_status(self, status: str):
-        self.settings.child('status').setValue(status)
+        self.status = status
 
     def _quit_fun(self) -> bool:
         if self._busy:

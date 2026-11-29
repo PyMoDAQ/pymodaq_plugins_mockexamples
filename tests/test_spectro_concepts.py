@@ -107,7 +107,7 @@ def test_the_protocol_measures_and_computes_whatever_the_names(extension, qtbot)
     assert 'Then can compute: Transmittance, Absorbance' in text
     extension.run_protocol()
     qtbot.waitUntil(lambda: not extension._busy, timeout=30000)
-    assert extension.settings['status'] == 'Computed: Transmittance, Absorbance'
+    assert extension.status == 'Computed: Transmittance, Absorbance'
     assert set(extension._results) == {NS + 'DarkSpectrum', NS + 'ReferenceSpectrum', NS + 'SampleSpectrum'}
     # the spectra are the ones of the states of the bench: dark level, lamp, lamp through the sample
     dark, reference, sample = (extension._results[NS + name].mean()
@@ -123,7 +123,7 @@ def test_one_button_prepares_the_assignment(extension, qtbot):
     assert shown.startswith('Can measure: Dark spectrum, Reference spectrum, Sample spectrum')
     extension.run_protocol()
     qtbot.waitUntil(lambda: not extension._busy, timeout=30000)
-    assert extension.settings['status'] == 'Computed: Transmittance, Absorbance'
+    assert extension.status == 'Computed: Transmittance, Absorbance'
 
 
 def test_the_term_is_given_to_the_spectrometer_only(extension, dashboard, qtbot):
