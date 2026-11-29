@@ -52,6 +52,8 @@ NS = 'http://example.org/mockexamples#'
 BENCH_STATES = {'MockBeamBlock': [(1., NS + 'BeamBlocked'), (0., NS + 'BeamOpen')],
                 'MockSampleChanger': [(0., NS + 'ReferenceInBeam'), (1., NS + 'SampleInBeam')]}
 
+SPECTROMETER_PLUGINS = ('MockSpectro',)  # the plugins of the detectors that are spectrometers
+
 TERMS_FILE = Path(__file__).parent.parent.joinpath('resources', 'ontology', 'spectro_ontology.ttl')
 
 
@@ -108,7 +110,7 @@ class SpectroConcepts(CustomExt):
     def prepare_demo(self) -> str:
         """Everything the user would do in the manager, as a shortcut for the experiments ``spectro_lab_a`` or
         ``spectro_lab_b`` (the modules of the Dashboard: the experiment is loaded by the Dashboard, the extension is
-        started from it): load the ontology, probe the detectors, assign *Spectrum* to the spectrometer and associate
+        started from it): load the ontology, probe the detectors, assign *Spectrum* to the spectrometers (found by their plugin) and associate
         the values of the beam block and of the cuvette holder (found by their plugin) with their states."""
         manager = self.ontology_manager
         if manager is None:
@@ -117,7 +119,9 @@ class SpectroConcepts(CustomExt):
             self._load_spectro_ontology()
             manager.update_channels_from_dashboard()
             manager.probe()
-            detectors = [c for c in manager.channels if c.kind == 'detector']
+            spectrometers = {d.title for d in self.modules_manager.detectors_all
+                             if d.detector.module_name in SPECTROMETER_PLUGINS}
+            detectors = [c for c in manager.channels if c.kind == 'detector' and c.module in spectrometers]
             for channel in detectors:
                 manager.assign(channel.key, NS + 'Spectrum')
             actuators = {a.title: a.actuator for a in self.modules_manager.actuators_all}

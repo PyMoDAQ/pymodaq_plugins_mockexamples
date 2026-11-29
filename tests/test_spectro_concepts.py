@@ -124,3 +124,18 @@ def test_one_button_prepares_the_assignment(extension, qtbot):
     extension.run_protocol()
     qtbot.waitUntil(lambda: not extension._busy, timeout=30000)
     assert extension.settings['status'] == 'Computed: Transmittance, Absorbance'
+
+
+def test_the_term_is_given_to_the_spectrometer_only(extension, dashboard, qtbot):
+    creator = dashboard.module_creator
+    other = creator.create_detector('Other', DAQTypesEnum.DAQ0D)
+    creator.set_detector_type(other, DAQTypesEnum.DAQ0D, 'Mock')
+    creator.add_detector(other)
+    other.init_hardware_ui(True)
+    qtbot.waitUntil(lambda: other.initialized_state, timeout=10000)
+    dashboard.modules_manager.detectors_all = [*dashboard.modules_manager.detectors_all, other]
+    extension.prepare_demo()
+    manager = extension.ontology_manager
+    assigned = {k for k, v in manager.assignment.values.items() if v}
+    assert assigned and all(key.startswith('Spectro/') for key in assigned)
+    assert any(c.module == 'Other' for c in manager.channels)
