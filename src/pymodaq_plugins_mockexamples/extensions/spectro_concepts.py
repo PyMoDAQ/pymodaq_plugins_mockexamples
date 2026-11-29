@@ -20,6 +20,7 @@ knows states, never the values nor the names of the modules, and can then:
 
 Without ``pymodaq_ontology`` the extension tells that it cannot work.
 """
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -79,11 +80,12 @@ class SpectroConcepts(CustomExt):
         self.docks['settings'] = gutils.Dock('Settings')
         self.dockarea.addDock(self.docks['settings'])
         self.docks['settings'].addWidget(self.settings_tree)
-        self.docks['what'] = gutils.Dock('What the terms allow')
-        self.dockarea.addDock(self.docks['what'], 'bottom', self.docks['settings'])
-        self.what = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.docks['what'].addWidget(self.what)
         self.viewer = ViewerDispatcher(self.dockarea, title='Data')
+        self.docks['log'] = gutils.Dock('Log')
+        self.dockarea.addDock(self.docks['log'], 'bottom')  # under everything: wide, one line per fact
+        self.log_widget = QtWidgets.QPlainTextEdit(readOnly=True)
+        self.log_widget.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.NoWrap)
+        self.docks['log'].addWidget(self.log_widget)
 
     def setup_menus_and_toolbars(self, menubar: QtWidgets.QMenuBar = None):
         self.create_dashboard_toolbar(add_break=False)
@@ -134,8 +136,8 @@ class SpectroConcepts(CustomExt):
                     f'associated with a state')
             if not detectors or not associated:
                 text += ' (is the experiment spectro_lab_a or spectro_lab_b loaded?)'
+        self.log('Prepare the demo', text)
         self.set_status(text)
-        self.what.setPlainText(text)
         return text
 
     # ---- the ontology side: terms of the channels
@@ -177,7 +179,7 @@ class SpectroConcepts(CustomExt):
                 text = 'The ontology loaded in the manager has no graph: load an RDF ontology'
             else:
                 text = self._describe(steps, problems, derivations)
-        self.what.setPlainText(text)
+        self.log('What can I measure?', text)
         self.set_status(text.splitlines()[0] if text else 'Idle')
         return text
 
@@ -217,6 +219,8 @@ class SpectroConcepts(CustomExt):
             return
         self._step = self._queue.pop(0)
         self.set_status(f'Measuring {self._label(self._step.term)}')
+        moves = ', '.join(f'{module} = {value:g}' for module, value in self._step.moves)
+        self.log(f'Measuring {self._label(self._step.term)}', f'moves: {moves}')
         detectors = sorted({c.module for c in self.ontology_manager.channels if c.kind == 'detector'
                             and self.ontology_manager.assignment.get(c.key)})
         self.modules_manager.selected_actuators_name = [module for module, _ in self._step.moves]
@@ -238,6 +242,7 @@ class SpectroConcepts(CustomExt):
         spectrum = next((array for term, array in arrays.items() if derivations.is_a(self._step.term, term)), None)
         if spectrum is not None:
             self._results[self._step.term] = spectrum
+            self.log(f'Got {self._label(self._step.term)}', f'mean {spectrum.mean():.4g} counts')
             self._axis = axis
         self._problems.extend(p for p in problems if p not in self._problems)
         self._next_step()
@@ -273,10 +278,11 @@ class SpectroConcepts(CustomExt):
         computed = [DataCalculated(self._label(iri), data=[array], axes=[self._axis] if self._axis is not None else [],
                                    labels=[self._label(iri)]) for iri, array in results.items()]
         self.viewer.show_data(DataToExport('spectro', data=[*measured, *computed]))
+        self.dockarea.moveDock(self.docks['log'], 'bottom', None)  # wide, under the viewers that just appeared
         lines = ['Measured: ' + ', '.join(self._label(i) for i in self._results),
                  'Computed: ' + (', '.join(self._label(i) for i in results) or 'nothing')]
         lines.extend(f'Unit: {p}' for p in self._problems)
-        self.what.setPlainText('\n'.join(lines))
+        self.log('Measure and compute', '\n'.join(lines))
         self.set_status(lines[1])
         self._busy = False
         self.set_action_enabled('run', True)
@@ -287,6 +293,11 @@ class SpectroConcepts(CustomExt):
         self._busy = False
         self.set_action_enabled('run', True)
         self.set_status(f'Timeout: {", ".join(missing_modules)}')
+
+    def log(self, action: str, text: str = '') -> None:
+        """Add to the log what an action did: a titled block with the time, one fact by line"""
+        lines = [f'[{datetime.now():%H:%M:%S}] {action}', *(f'    {line}' for line in text.splitlines()), '']
+        self.log_widget.appendPlainText('\n'.join(lines))
 
     def set_status(self, status: str):
         self.settings.child('status').setValue(status)
