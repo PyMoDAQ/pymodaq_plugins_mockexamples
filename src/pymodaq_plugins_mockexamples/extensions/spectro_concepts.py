@@ -2,7 +2,10 @@
 
 It uses the ``OntologyManager`` of the ``pymodaq_ontology`` package (menu *Ontology* of the Dashboard). The bench of the
 experiments ``spectro_lab_a`` and ``spectro_lab_b`` is one spectrometer, a beam block and a cuvette holder, with neutral
-module names. The user assigns the term *Spectrum* to the
+module names. The button *Prepare the demo* does the next two steps in one click (the Dashboard has loaded the
+experiment): it loads the ontology, probes the detectors and assigns the term *Spectrum* to the spectrometer, then
+associates the values of the beam block and of the cuvette holder with their states. By hand, the user assigns the
+term *Spectrum* to the
 spectrometer, and associates each value of the actuators, as configured on the bench (1, 0, 12.5...), with a state of
 the ontology (*Beam blocked*, *Beam open*, *Reference in beam*, *Sample in beam*) in the manager. The extension only
 knows states, never the values nor the names of the modules, and can then:
