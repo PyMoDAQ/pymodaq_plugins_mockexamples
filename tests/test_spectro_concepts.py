@@ -113,3 +113,14 @@ def test_the_protocol_measures_and_computes_whatever_the_names(extension, qtbot)
     dark, reference, sample = (extension._results[NS + name].mean()
                                for name in ('DarkSpectrum', 'ReferenceSpectrum', 'SampleSpectrum'))
     assert dark < 200 < sample < reference
+
+
+def test_one_button_prepares_the_assignment(extension, qtbot):
+    text = extension.prepare_demo()
+    assert text.startswith('Prepared: Spectrum given to 1 detector channel(s), 4 actuator values')
+    qtbot.wait(10)
+    shown = extension.show_what_is_possible()
+    assert shown.startswith('Can measure: Dark spectrum, Reference spectrum, Sample spectrum')
+    extension.run_protocol()
+    qtbot.waitUntil(lambda: not extension._busy, timeout=30000)
+    assert extension.settings['status'] == 'Computed: Transmittance, Absorbance'

@@ -44,6 +44,11 @@ logger = set_logger(get_module_name(__file__))
 EXTENSION_NAME = 'Spectro Concepts'  # displayed in the Extensions menu of the Dashboard
 CLASS_NAME = 'SpectroConcepts'  # the name of the class below
 
+NS = 'http://example.org/mockexamples#'
+# the values of the actuators of the simulated bench, by plugin, with the state of the ontology each one means
+BENCH_STATES = {'MockBeamBlock': [(1., NS + 'BeamBlocked'), (0., NS + 'BeamOpen')],
+                'MockSampleChanger': [(0., NS + 'ReferenceInBeam'), (1., NS + 'SampleInBeam')]}
+
 TERMS_FILE = Path(__file__).parent.parent.joinpath('resources', 'ontology', 'spectro_ontology.ttl')
 
 
@@ -79,12 +84,16 @@ class SpectroConcepts(CustomExt):
         self.create_dashboard_toolbar(add_break=False)
 
     def setup_actions(self):
+        self.add_action('prepare', 'Prepare the demo', 'settings',
+                        tip='Load the ontology, probe the detectors, give the term Spectrum to the spectrometer and '
+                            'associate the values of the bench actuators with their states')
         self.add_action('check', 'What can I measure?', 'help',
                         tip='Tell what the terms of the channels allow to measure and compute, without acquiring')
         self.add_action('run', 'Measure and compute', 'camera',
                         tip='Set the bench for each measurement, grab, then compute and show')
 
     def connect_things(self):
+        self.connect_action('prepare', self.prepare_demo)
         self.connect_action('check', self.show_what_is_possible)
         self.connect_action('run', self.run_protocol)
         self.modules_manager.timeout_signal.connect(self._on_timeout)
@@ -92,6 +101,35 @@ class SpectroConcepts(CustomExt):
     def _load_spectro_ontology(self) -> None:
         from pymodaq_ontology.source_factory import SourceFactory
         self.ontology_manager.set_source(SourceFactory.create('rdf', str(TERMS_FILE)))
+
+    def prepare_demo(self) -> str:
+        """Everything the user would do in the manager, as a shortcut for the experiments ``spectro_lab_a`` or
+        ``spectro_lab_b`` (the modules of the Dashboard: the experiment is loaded by the Dashboard, the extension is
+        started from it): load the ontology, probe the detectors, assign *Spectrum* to the spectrometer and associate
+        the values of the beam block and of the cuvette holder (found by their plugin) with their states."""
+        manager = self.ontology_manager
+        if manager is None:
+            text = 'pymodaq_ontology is not installed'
+        else:
+            self._load_spectro_ontology()
+            manager.update_channels_from_dashboard()
+            manager.probe()
+            detectors = [c for c in manager.channels if c.kind == 'detector']
+            for channel in detectors:
+                manager.assign(channel.key, NS + 'Spectrum')
+            actuators = {a.title: a.actuator for a in self.modules_manager.actuators_all}
+            associated = 0
+            for module, plugin in actuators.items():
+                for value, state in BENCH_STATES.get(plugin, []):
+                    manager.assign_state(module, value, state)
+                    associated += 1
+            text = (f'Prepared: Spectrum given to {len(detectors)} detector channel(s), {associated} actuator values '
+                    f'associated with a state')
+            if not detectors or not associated:
+                text += ' (is the experiment spectro_lab_a or spectro_lab_b loaded?)'
+        self.set_status(text)
+        self.what.setPlainText(text)
+        return text
 
     # ---- the ontology side: terms of the channels
     def terms_of(self, kind: str) -> dict[str, str]:
