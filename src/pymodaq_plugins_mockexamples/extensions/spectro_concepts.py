@@ -112,8 +112,9 @@ class SpectroConcepts(CustomExt):
     def prepare_demo(self) -> str:
         """Everything the user would do in the manager, as a shortcut for the experiments ``spectro_lab_a`` or
         ``spectro_lab_b`` (the modules of the Dashboard: the experiment is loaded by the Dashboard, the extension is
-        started from it): load the ontology, probe the detectors, assign *Spectrum* to the spectrometers (found by their plugin) and associate
-        the values of the beam block and of the cuvette holder (found by their plugin) with their states."""
+        started from it): load the ontology, probe the detectors, assign *Spectrum* to the spectrometers (found by
+        their plugin) and associate the values of the beam block and of the cuvette holder (found by their plugin)
+        with their states."""
         manager = self.ontology_manager
         if manager is None:
             text = 'pymodaq_ontology is not installed'
