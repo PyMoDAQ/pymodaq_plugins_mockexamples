@@ -1,4 +1,4 @@
-from qtpy.QtCore import QThread, Slot, QRectF
+from qtpy.QtCore import QThread, QTimer, Slot, QRectF
 from qtpy import QtWidgets
 import numpy as np
 from pymodaq.control_modules.viewer_utility_classes import DAQ_Viewer_base, main, comon_parameters
@@ -66,6 +66,7 @@ class DAQ_2DViewer_BSCamera(DAQ_Viewer_base):
     def ini_attributes(self):
         self.controller: BeamSteering = None
         self.live = False
+        self._live_timer: QTimer = None
 
     def commit_settings(self, param: Parameter):
         """
@@ -145,21 +146,20 @@ class DAQ_2DViewer_BSCamera(DAQ_Viewer_base):
         kwargs: dict
             others optionals arguments
         """
-        if 'live' in kwargs:
-            if kwargs['live']:
-                self.live = True
-                # self.live = False  # don't want to use that for the moment
-
-        if self.live:
-            while self.live:
-                data = self.average_data(Naverage)  # hardware averaging
-                QThread.msleep(kwargs.get('wait_time', 100))
-                self.dte_signal.emit(data)
-                QtWidgets.QApplication.processEvents()
+        if kwargs.get('live', False):
+            # A master and its slaves share the same thread: a blocking loop here (even calling processEvents) would
+            # starve the other detectors, so the live acquisition is driven by a timer of the thread event loop
+            self.live = True
+            if self._live_timer is None:
+                self._live_timer = QTimer(self)
+                self._live_timer.timeout.connect(self._emit_live_data)
+            self._live_timer.start(max(int(kwargs.get('wait_time', 100)), 1))
+            self._live_Naverage = Naverage
         else:
-            data = self.average_data(Naverage)  # hardware averaging
-            QThread.msleep(000)
-            self.dte_signal.emit(data)
+            self.dte_signal.emit(self.average_data(Naverage))  # hardware averaging
+
+    def _emit_live_data(self):
+        self.dte_signal.emit(self.average_data(self._live_Naverage))
 
     def average_data(self, Naverage, init=False):
         data_tmp = np.zeros_like(self.controller.get_camera_data())
@@ -182,6 +182,8 @@ class DAQ_2DViewer_BSCamera(DAQ_Viewer_base):
             not implemented.
         """
         self.live = False
+        if self._live_timer is not None:
+            self._live_timer.stop()
         return ""
 
 
