@@ -2,6 +2,7 @@
 import pytest
 import qt_themes
 from pytest import fixture
+from qtpy import QtWidgets
 
 pytest.importorskip('pymodaq_plugins_mock', reason='The mock instruments of PyMoDAQ are needed')
 
@@ -34,6 +35,10 @@ def detectors(qtbot):
     yield cam, photo
     cam.stop_grab()
     photo.stop_grab()
+    QtWidgets.QApplication.processEvents()
+    photo.quit_fun()  # the slave first, then the master that owns the shared thread
+    cam.quit_fun()
+    QtWidgets.QApplication.processEvents()
     dashboard.quit_fun()
 
 
