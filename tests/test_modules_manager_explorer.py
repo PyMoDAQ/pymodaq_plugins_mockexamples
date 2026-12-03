@@ -154,3 +154,15 @@ def test_live_stops(extension, qtbot):
 def test_quit(extension):
     ext, _ = extension
     assert ext._quit_fun() is True
+
+
+def test_the_experiment_file_describes_the_modules_of_the_extension():
+    """``resources/modules_manager_explorer.xml`` (copied in the experiments folder) has what the extension explores"""
+    from pathlib import Path
+    from xml.etree import ElementTree
+
+    import pymodaq_plugins_mockexamples as package
+
+    root = ElementTree.parse(Path(package.__file__).parent / 'resources' / 'modules_manager_explorer.xml').getroot()
+    names = {element.text for element in root.iter('name')}
+    assert names == {'Xaxis', 'Yaxis', 'Det0D', 'Det1D', 'Det2D'}

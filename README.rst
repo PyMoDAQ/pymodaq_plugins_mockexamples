@@ -124,6 +124,13 @@ plugin to stop it), they load in the Dashboard of PyMoDAQ 5.3.
      - actuators *MockTempController*; 0D *MockTempController*
      - ``TempController.xml``
      - A master actuator and a slave detector on one controller
+   * - .. _modules manager explorer:
+
+       **Exploring the modules manager**
+
+     - actuators *Xaxis*, *Yaxis*; 0D *Det0D*; 1D *Det1D*; 2D *Det2D* (the *Mock* instruments of PyMoDAQ)
+     - ``modules_manager_explorer.xml``
+     - Two actuators and three detectors to select, move and grab from the *Modules Manager Explorer* extension (blocking and asynchronous calls)
    * - .. _gaussian scan:
 
        **Scanning a known signal**
