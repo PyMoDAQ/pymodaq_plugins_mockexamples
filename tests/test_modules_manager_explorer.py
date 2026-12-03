@@ -179,3 +179,25 @@ def test_the_optional_experiment_is_not_copied_automatically(monkeypatch, tmp_pa
     monkeypatch.setattr('pymodaq.utils.config.get_set_experiment_path', lambda user=False: tmp_path)
     utils.copy_experiments(package.config)
     assert not (tmp_path / 'modules_manager_explorer.xml').exists()
+
+
+HELP_FILE = modules_manager_explorer.__file__.replace('.py', '.help.md')
+
+
+def test_the_help_file_follows_the_convention_of_the_extensions():
+    """``<module>.help.md`` next to the module: title, intro ending with the marker, link to the full documentation"""
+    from pathlib import Path
+
+    text = Path(HELP_FILE).read_text(encoding='utf-8')
+    assert text.startswith('# Modules Manager Explorer')
+    assert '<!-- end of intro -->' in text
+    assert '## Full documentation' in text
+
+
+def test_the_help_is_found_by_pymodaq():
+    from pymodaq_utils.help import get_help_text
+
+    text = get_help_text(ModulesManagerExplorer)
+    if text is None:
+        pytest.skip('The released PyMoDAQ only looks for help.md; <module>.help.md is read from the next version')
+    assert text.startswith('# Modules Manager Explorer')
