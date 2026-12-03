@@ -290,6 +290,14 @@ Extensions
   blocking the GUI, units on the positions and a clean shutdown. It works with the mock instruments of PyMoDAQ. See
   "How a Dashboard extension works" in the PyMoDAQ documentation.
 
+* **Modules Manager Explorer** (*extensions/modules_manager_explorer.py*): a teaching extension to explore the
+  ``modules_manager``. It lists and selects the modules of the Dashboard's experiment (``settings_tree``), logs the signals
+  of the manager, connects and disconnects the modules, moves the selected actuators and grabs the selected detectors,
+  asynchronously (``*_with_callback``) or blocking (``move_actuators``, ``grab_data``), and displays the data received in
+  the callback with a ``ViewerDispatcher``. A heartbeat shows what freezes the interface (a long computation in the
+  callback does, a blocking call does not). The blocking calls and the ``time.sleep`` option are there to be observed:
+  do not copy them in an extension of a real experiment, take *Move and Grab* as the model.
+
 
 Installation instructions
 =========================
