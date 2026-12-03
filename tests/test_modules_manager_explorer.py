@@ -71,6 +71,8 @@ def test_lists_the_modules_and_logs_the_selection(extension):
     assert ext.modules_manager.detectors_name == ['Det0D', 'Det1D']
     assert ext.modules_manager.actuators_name == ['Move']
     assert ext.modules_manager.selected_detectors_name == []  # nothing is selected at first
+    assert modules_manager_explorer.EXPERIMENT_FILE.is_file()  # the log tells where the optional experiment is
+    assert str(modules_manager_explorer.EXPERIMENT_FILE) in ext.log_widget.toPlainText()
     select_all(ext)
     log = ext.log_widget.toPlainText()
     assert 'detectors_changed' in log and 'actuators_changed' in log

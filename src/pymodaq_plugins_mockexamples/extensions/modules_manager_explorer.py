@@ -18,6 +18,7 @@ This is a demonstration, not a model: the blocking calls and the ``time.sleep`` 
 of a real experiment should use the callbacks and never sleep (see ``move_and_grab.py`` for the reference extension).
 """
 import time
+from pathlib import Path
 
 from qtpy import QtCore, QtWidgets
 
@@ -38,6 +39,7 @@ EXTENSION_NAME = 'Modules Manager Explorer'
 CLASS_NAME = 'ModulesManagerExplorer'
 
 HEARTBEAT_MS = 20
+EXPERIMENT_FILE = Path(__file__).parents[1] / 'resources' / 'optional_experiments' / 'modules_manager_explorer.xml'
 
 
 class ModulesManagerExplorer(CustomExt):
@@ -83,6 +85,12 @@ class ModulesManagerExplorer(CustomExt):
         self.heartbeat = QtCore.QTimer()
         self.heartbeat.timeout.connect(self._tick)
         self.heartbeat.start(HEARTBEAT_MS)
+
+        self.log('Select modules in the Detectors and Actuators lists, then use the toolbar (Connect, Move, Grab, Live) '
+                 'and choose the mode (asynchronous or blocking) in the settings.')
+        self.log('An experiment with Mock instruments to try this extension is provided but not installed '
+                 f'automatically: copy {EXPERIMENT_FILE} in your PyMoDAQ experiments folder (.pymodaq/experiments), '
+                 'then load it in the Dashboard.')
 
     # ---------------------------------------------------------------- UI
     def setup_docks_and_widgets(self):
