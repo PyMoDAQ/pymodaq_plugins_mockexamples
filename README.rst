@@ -129,7 +129,7 @@ plugin to stop it), they load in the Dashboard of PyMoDAQ 5.3.
        **Exploring the modules manager**
 
      - actuators *Xaxis*, *Yaxis*; 0D *Det0D*; 1D *Det1D*; 2D *Det2D* (the *Mock* instruments of PyMoDAQ)
-     - ``modules_manager_explorer.xml``
+     - ``optional_experiments/modules_manager_explorer.xml`` (not copied automatically: copy it in your ``.pymodaq/experiments`` folder if you want it)
      - Two actuators and three detectors to select, move and grab from the *Modules Manager Explorer* extension (blocking and asynchronous calls)
    * - .. _gaussian scan:
 

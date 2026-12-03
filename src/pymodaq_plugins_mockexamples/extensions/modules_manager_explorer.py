@@ -1,7 +1,7 @@
 """Teaching extension: explore the ``ModulesManager`` and the difference between asynchronous and blocking calls.
 
 Load the experiment ``modules_manager_explorer`` (two actuators and three detectors, the *Mock* instruments of PyMoDAQ;
-the file is in ``resources`` and copied in the experiments folder), open the extension, then select the modules in the list
+the file is in ``resources/optional_experiments``, to copy in your experiments folder if you want it), open the extension, then select the modules in the list
 at the top left (``self.modules_manager.settings_tree``), then use the toolbar. The extension shows:
 
 * how to list and select the modules, and how the manager tells about it (``detectors_changed``, ``actuators_changed``,

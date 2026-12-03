@@ -157,12 +157,23 @@ def test_quit(extension):
 
 
 def test_the_experiment_file_describes_the_modules_of_the_extension():
-    """``resources/modules_manager_explorer.xml`` (copied in the experiments folder) has what the extension explores"""
+    """``resources/optional_experiments/modules_manager_explorer.xml`` has what the extension explores"""
     from pathlib import Path
     from xml.etree import ElementTree
 
     import pymodaq_plugins_mockexamples as package
 
-    root = ElementTree.parse(Path(package.__file__).parent / 'resources' / 'modules_manager_explorer.xml').getroot()
+    root = ElementTree.parse(Path(package.__file__).parent / 'resources' / 'optional_experiments'
+                             / 'modules_manager_explorer.xml').getroot()
     names = {element.text for element in root.iter('name')}
     assert names == {'Xaxis', 'Yaxis', 'Det0D', 'Det1D', 'Det2D'}
+
+
+def test_the_optional_experiment_is_not_copied_automatically(monkeypatch, tmp_path):
+    """The user copies it if wanted: ``copy_experiments`` only copies the files at the root of ``resources``"""
+    import pymodaq_plugins_mockexamples as package
+    from pymodaq_plugins_mockexamples import utils
+
+    monkeypatch.setattr('pymodaq.utils.config.get_set_experiment_path', lambda user=False: tmp_path)
+    utils.copy_experiments(package.config)
+    assert not (tmp_path / 'modules_manager_explorer.xml').exists()
