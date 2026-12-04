@@ -11,13 +11,20 @@ at the top left (``self.modules_manager.settings_tree``), then use the toolbar. 
   and ``grab_data_with_callback``: the call returns at once, the data come in a callback) or blocking
   (``move_actuators`` and ``grab_data``: the call waits, running a Qt event loop, and returns the data)
 * how to display the data received in a callback with a ``ViewerDispatcher``
-* what really freezes the interface: the *heartbeat* (a QTimer every 20 ms) records its longest silence. A blocking call
-  does not freeze it, a long computation in the callback does (see *Heavy work in the callback*)
+* what the two ways of calling really change: neither freezes the interface by itself (a blocking call runs a Qt event
+  loop while it waits), but a blocking call is *nested*: a click made during the wait is handled inside the call, which
+  has not returned yet (the log tells the depth of the calls). With the callbacks the call returns at once, the depth
+  stays 1 and calls can be chained (move, then grab) without waiting
+* what really freezes the interface: a long computation in the GUI thread, in a callback as well as after a blocking call.
+  The *heartbeat* (a QTimer every 20 ms) records the longest silence of the interface; run the computation in a worker
+  thread (setting *Computation runs*) to see it stay alive
 
 This is a demonstration, not a model: the blocking calls and the ``time.sleep`` option are there to be observed. Extensions
 of a real experiment should use the callbacks and never sleep (see ``move_and_grab.py`` for the reference extension).
 """
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from qtpy import QtCore, QtWidgets
@@ -44,6 +51,8 @@ EXPERIMENT_FILE = Path(__file__).parents[1] / 'resources' / 'optional_experiment
 
 class ModulesManagerExplorer(CustomExt):
 
+    work_done = QtCore.Signal(float)  # emitted from the worker thread, received in the GUI thread
+
     params = [
         {'title': 'Mode:', 'name': 'mode', 'type': 'list', 'limits': ['asynchronous (callback)', 'blocking'],
          'value': 'asynchronous (callback)',
@@ -57,9 +66,17 @@ class ModulesManagerExplorer(CustomExt):
         {'title': 'Grab', 'name': 'grab', 'type': 'group', 'children': [
             {'title': 'Naverage:', 'name': 'naverage', 'type': 'int', 'value': 1, 'min': 1},
             {'title': 'Live interval (ms):', 'name': 'live_interval', 'type': 'int', 'value': 200, 'min': 0},
-            {'title': 'Heavy work in the callback (s):', 'name': 'callback_work', 'type': 'float', 'value': 0.0,
+            {'title': 'Slow the Mock detectors, wait time (ms):', 'name': 'slow_ms', 'type': 'int', 'value': 100,
+             'min': 0,
+             'tip': "Sets the 'Wait time' of the selected detectors that have one (the Mock ones): the longer the "
+                    "grab, the easier it is to click something while the extension waits"},
+            {'title': 'Computation after each grab (s):', 'name': 'callback_work', 'type': 'float', 'value': 0.0,
              'min': 0.,
-             'tip': 'time.sleep in the callback: the callback runs in the GUI thread, so it freezes the interface'},
+             'tip': 'Stands for the analysis of the data (a time.sleep here)'},
+            {'title': 'Computation runs:', 'name': 'work_in', 'type': 'list',
+             'limits': ['in the callback (GUI thread)', 'in a worker thread'], 'value': 'in the callback (GUI thread)',
+             'tip': 'The callback runs in the GUI thread: a long computation there freezes the interface, whatever '
+                    'the mode. Only a worker thread keeps the interface alive.'},
         ]},
     ]
 
@@ -68,6 +85,7 @@ class ModulesManagerExplorer(CustomExt):
 
         self._connected = False
         self._busy = False
+        self._depth = 0  # number of calls of this extension running inside each other
         self._last_tick = time.perf_counter()
         self._max_gap_ms = 0.
         self._heartbeat_count = 0
@@ -81,6 +99,9 @@ class ModulesManagerExplorer(CustomExt):
         mm.det_done_signal.connect(lambda dte: self.log(f'signal det_done_signal: {dte.get_origins()}'))
         mm.move_done_signal.connect(lambda dte: self.log(f'signal move_done_signal: {dte.get_origins()}'))
         mm.timeout_signal.connect(lambda titles: self.log(f'signal timeout_signal: no answer from {titles}'))
+
+        self.work_done.connect(self._on_work_done)
+        self._work_connected = True
 
         self.heartbeat = QtCore.QTimer()
         self.heartbeat.timeout.connect(self._tick)
@@ -181,6 +202,34 @@ class ModulesManagerExplorer(CustomExt):
         self.log(f'new experiment {experiment_name!r}: detectors {self.modules_manager.detectors_name}, '
                  f'actuators {self.modules_manager.actuators_name}; the selection is empty')
 
+    @contextmanager
+    def _nested(self, name: str):
+        """Count the calls of the extension running inside each other and tell when it happens
+
+        A blocking call (``grab_data``, ``move_actuators``) runs a Qt event loop while it waits: a click made during
+        the wait is handled *inside* that call, which is still waiting. With the callbacks, the calls return at once and
+        the depth stays 1.
+        """
+        self._depth += 1
+        if self._depth > 1:
+            self.log(f'{name} called at depth {self._depth}: this click was handled inside the event loop of a '
+                     f'blocking call, which has not returned yet')
+        try:
+            yield
+        finally:
+            self._depth -= 1
+
+    def value_changed(self, param):
+        if param.name() == 'slow_ms':
+            changed = []
+            for det in self.modules_manager.detectors:
+                try:
+                    det.settings.child('detector_settings', 'wait_time').setValue(param.value())
+                    changed.append(det.title)
+                except (KeyError, AttributeError):
+                    pass
+            self.log(f"wait time set to {param.value()} ms for {changed or 'no selected detector (none has one)'}")
+
     # ---------------------------------------------------------------- connect
     def connect_modules(self):
         connect = self.is_action_checked('connect')
@@ -193,6 +242,10 @@ class ModulesManagerExplorer(CustomExt):
 
     # ---------------------------------------------------------------- move
     def move(self):
+        with self._nested('move'):
+            self._move()
+
+    def _move(self):
         names = self.modules_manager.selected_actuators_name
         if not names:
             self.log('no actuator selected (check some in the Actuators list)')
@@ -223,6 +276,10 @@ class ModulesManagerExplorer(CustomExt):
 
     # ---------------------------------------------------------------- grab
     def grab(self):
+        with self._nested('grab'):
+            self._grab()
+
+    def _grab(self):
         names = self.modules_manager.selected_detectors_name
         if not names:
             self.log('no detector selected (check some in the Detectors list)')
@@ -250,19 +307,37 @@ class ModulesManagerExplorer(CustomExt):
 
     def _on_grab_done(self, dte: DataToExport):
         self.log(f'callback of the grab: {dte.get_full_names()}')
-        work = self.settings['grab', 'callback_work']
-        if work > 0:
-            self.log(f'  heavy work in the callback: sleeping {work} s in the GUI thread ...')
-            time.sleep(work)
         if len(dte) > 0:
             self.dispatcher.show_data(dte)
         else:
             self.log('  empty data: timeout (is the manager connected to the detectors?)')
         self._busy = False
+        work = self.settings['grab', 'callback_work']
+        if work > 0 and len(dte) > 0:
+            if self.settings['grab', 'work_in'].startswith('in the callback'):
+                self.log(f'  computation of {work} s in the GUI thread: the interface is frozen ...')
+                time.sleep(work)
+                self.log('  ... computation done')
+            else:
+                self.log(f'  computation of {work} s started in a worker thread: the interface stays alive')
+                threading.Thread(target=self._compute, args=(work,), daemon=True).start()
         if self.is_action_checked('live') and self.asynchronous:
             QtCore.QTimer.singleShot(self.settings['grab', 'live_interval'], self.grab)
 
+    def _compute(self, seconds: float):
+        """Runs in a worker thread: no Qt widget here, the result goes back with a signal"""
+        t0 = time.perf_counter()
+        time.sleep(seconds)  # the analysis of the data
+        self.work_done.emit(time.perf_counter() - t0)
+
+    def _on_work_done(self, seconds: float):
+        self.log(f'  ... computation of the worker thread done ({seconds:.1f} s)')
+
     def live(self):
+        with self._nested('live'):
+            self._live()
+
+    def _live(self):
         if not self.is_action_checked('live'):
             self.log('live stopped')
             return
@@ -286,6 +361,9 @@ class ModulesManagerExplorer(CustomExt):
 
     def _quit_fun(self) -> bool:
         self.heartbeat.stop()
+        if self._work_connected:
+            self.work_done.disconnect(self._on_work_done)
+            self._work_connected = False
         if self.has_action('live'):
             self.get_action('live').setChecked(False)
         if self._connected:

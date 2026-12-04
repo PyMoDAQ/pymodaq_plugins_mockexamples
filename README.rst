@@ -301,8 +301,7 @@ Extensions
   ``modules_manager``. It lists and selects the modules of the Dashboard's experiment (``settings_tree``), logs the signals
   of the manager, connects and disconnects the modules, moves the selected actuators and grabs the selected detectors,
   asynchronously (``*_with_callback``) or blocking (``move_actuators``, ``grab_data``), and displays the data received in
-  the callback with a ``ViewerDispatcher``. A heartbeat shows what freezes the interface (a long computation in the
-  callback does, a blocking call does not). The blocking calls and the ``time.sleep`` option are there to be observed:
+  the callback with a ``ViewerDispatcher``. A log tells the depth of the calls (a blocking call is nested: a click made during the wait is handled inside it, with the callbacks the call returns at once) and a heartbeat shows what freezes the interface (a long computation in the GUI thread does, in a callback or after a blocking call; in a worker thread it does not). The blocking calls and the ``time.sleep`` option are there to be observed:
   do not copy them in an extension of a real experiment, take *Move and Grab* as the model.
 
 

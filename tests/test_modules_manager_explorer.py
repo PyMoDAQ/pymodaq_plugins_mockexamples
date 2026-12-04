@@ -4,7 +4,7 @@ import time
 import pytest
 import qt_themes
 from pytest import fixture
-from qtpy import QtWidgets
+from qtpy import QtCore, QtWidgets
 
 pytest.importorskip('pymodaq_plugins_mock', reason='The mock instruments of PyMoDAQ are needed')
 
@@ -124,7 +124,7 @@ def test_blocking_grab_with_the_modules_connected(extension):
     assert not ext.modules_manager.detectors_connected
 
 
-def test_heavy_callback_freezes_the_gui_but_a_blocking_call_does_not(extension, qtbot):
+def test_computation_in_the_callback_freezes_the_gui_but_a_blocking_call_does_not(extension, qtbot):
     ext, _ = extension
     select_all(ext)
     ext.settings['mode'] = 'blocking'
@@ -139,7 +139,46 @@ def test_heavy_callback_freezes_the_gui_but_a_blocking_call_does_not(extension, 
     qtbot.waitUntil(lambda: not ext._busy, timeout=15000)
     qtbot.wait(100)
     assert blocking_gap < 400  # the event loop of grab_data keeps the heartbeat alive
-    assert ext._max_gap_ms >= 450  # the sleep of the callback stops it
+    assert ext._max_gap_ms >= 450  # the sleep in the callback (GUI thread) stops it
+
+
+def test_computation_in_a_worker_thread_keeps_the_gui_alive(extension, qtbot):
+    ext, _ = extension
+    select_all(ext)
+    ext.settings['mode'] = ASYNC
+    ext.settings['grab', 'callback_work'] = 0.5
+    ext.settings['grab', 'work_in'] = 'in a worker thread'
+    qtbot.wait(200)
+    ext.reset_gap()
+    ext.grab()
+    qtbot.waitUntil(lambda: 'worker thread done' in ext.log_widget.toPlainText(), timeout=15000)
+    assert ext._max_gap_ms < 400  # the sleep of the worker does not stop the heartbeat
+
+
+def test_a_blocking_call_is_nested_but_a_callback_is_not(extension, qtbot):
+    ext, _ = extension
+    select_all(ext)
+    ext.settings['mode'] = 'blocking'
+    QtCore.QTimer.singleShot(20, ext.move)  # a click during the wait of the blocking grab
+    ext.grab()
+    assert 'move called at depth 2' in ext.log_widget.toPlainText()
+    assert ext._depth == 0
+
+    ext.log_widget.clear()
+    ext.settings['mode'] = ASYNC
+    QtCore.QTimer.singleShot(20, ext.move)
+    ext.grab()  # returns at once
+    qtbot.wait(300)
+    assert 'depth' not in ext.log_widget.toPlainText()
+
+
+def test_slows_the_mock_detectors(extension):
+    ext, _ = extension
+    select_all(ext)
+    ext.settings['grab', 'slow_ms'] = 700
+    detector = ext.modules_manager.get_mod_from_name('Det0D')
+    assert detector.settings.child('detector_settings', 'wait_time').value() == 700
+    assert 'wait time set to 700 ms' in ext.log_widget.toPlainText()
 
 
 def test_live_stops(extension, qtbot):

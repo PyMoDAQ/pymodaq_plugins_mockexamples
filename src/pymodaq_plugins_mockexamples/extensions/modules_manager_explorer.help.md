@@ -21,8 +21,13 @@ are displayed with a `ViewerDispatcher` and the signals of the manager are writt
 
 ## Good to know
 
-- A blocking call does not freeze the interface (it runs a Qt event loop): the *heartbeat* keeps beating. What freezes
-  it is a long computation in a callback: set *Heavy work in the callback* and watch the longest silence of the GUI.
+- Neither way of calling freezes the interface by itself: a blocking call runs a Qt event loop while it waits. The
+  difference is that a blocking call is *nested*. Slow the Mock detectors (*wait time* of 2000 ms), press **Grab** in
+  *blocking* mode, then press **Move** during the wait: the log says `move called at depth 2`, handled inside the grab
+  that has not returned. In *asynchronous* mode the calls return at once and the depth stays 1.
+- What freezes the interface is a long computation in the GUI thread, in a callback as well as after a blocking call:
+  set *Computation after each grab* and watch the longest silence of the *heartbeat*. Choose *in a worker thread* to
+  see the interface stay alive: a callback keeps the GUI thread free only if the heavy work leaves it.
 - Change the selection while the modules are connected: the modules that are not selected anymore stay connected
   (disconnect before changing the selection).
 - After a new experiment is applied the selection is empty.
