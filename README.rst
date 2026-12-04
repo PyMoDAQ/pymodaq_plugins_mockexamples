@@ -124,6 +124,13 @@ plugin to stop it), they load in the Dashboard of PyMoDAQ 5.3.
      - actuators *MockTempController*; 0D *MockTempController*
      - ``TempController.xml``
      - A master actuator and a slave detector on one controller
+   * - .. _modules manager explorer:
+
+       **Exploring the modules manager**
+
+     - actuators *Xaxis*, *Yaxis*; 0D *Det0D*; 1D *Det1D*; 2D *Det2D* (the *Mock* instruments of PyMoDAQ)
+     - ``optional_experiments/modules_manager_explorer.xml`` (not copied automatically: copy it in your ``.pymodaq/experiments`` folder if you want it)
+     - Two actuators and three detectors to select, move and grab from the *Modules Manager Explorer* extension (blocking and asynchronous calls)
    * - .. _gaussian scan:
 
        **Scanning a known signal**
@@ -289,6 +296,13 @@ Extensions
   save them. It shows how to use the ``modules_manager``, how to wait for the instruments with callbacks instead of
   blocking the GUI, units on the positions and a clean shutdown. It works with the mock instruments of PyMoDAQ. See
   "How a Dashboard extension works" in the PyMoDAQ documentation.
+
+* **Modules Manager Explorer** (*extensions/modules_manager_explorer.py*): a teaching extension to explore the
+  ``modules_manager``. It lists and selects the modules of the Dashboard's experiment (``settings_tree``), logs the signals
+  of the manager, connects and disconnects the modules, moves the selected actuators and grabs the selected detectors,
+  asynchronously (``*_with_callback``) or blocking (``move_actuators``, ``grab_data``), and displays the data received in
+  the callback with a ``ViewerDispatcher``. A log tells the depth of the calls (a blocking call is nested: a click made during the wait is handled inside it, with the callbacks the call returns at once) and a heartbeat shows what freezes the interface (a long computation in the GUI thread does, in a callback or after a blocking call; in a worker thread it does not). The blocking calls and the ``time.sleep`` option are there to be observed:
+  do not copy them in an extension of a real experiment, take *Move and Grab* as the model.
 
 
 Installation instructions
